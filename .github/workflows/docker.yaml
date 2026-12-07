@@ -50,13 +50,10 @@ jobs:
     - name: Checkout Code
       uses: actions/checkout@v4
 
-    # 用 skopeo 跨仓库复制镜像：能够把 zstd/OCI 层转成阿里云支持的 Docker+gzip，
-    # 且流式复制、不完整落盘解压，避免大镜像占爆磁盘
-    - name: Install skopeo
-      run: |
-        sudo apt-get update -y
-        sudo apt-get install -y skopeo
-        skopeo --version
+    # 用最新的 skopeo 官方工具镜像（apt 版 1.13.3 处理含 attestation 的 manifest list 有缺陷，
+    # 会报 "Unexpectedly received a manifest list..."），且支持 --platform
+    - name: Pull skopeo image
+      run: docker pull quay.io/skopeo/stable
 
     - name: Copy and push image to Aliyun
       run: |
@@ -108,13 +105,15 @@ jobs:
                 continue
             fi
 
-            # 提取 platform，如 --platform=linux/arm64（仅用于给镜像名加前缀区分）
+            # 提取 platform，如 --platform=linux/arm64；新版 skopeo 用 --platform 选择要复制的架构
             platform=$(echo "$line" | awk -F'--platform[ =]' '{if (NF>1) print $2}' | awk '{print $1}')
             echo "platform is $platform"
             if [ -z "$platform" ]; then
                 platform_prefix=""
+                skopeo_platform="linux/amd64"
             else
                 platform_prefix="${platform//\//_}_"
+                skopeo_platform="$platform"
             fi
             echo "platform_prefix is $platform_prefix"
 
@@ -139,13 +138,15 @@ jobs:
             # 将@sha256:等字符删除
             image_name_tag="${image_name_tag%%@*}"
             new_image="$ALIYUN_REGISTRY/$ALIYUN_NAME_SPACE/$platform_prefix$name_space_prefix$image_name_tag"
-            echo "skopeo copy docker://$image -> docker://$new_image"
-            # 流式复制并转换：层压缩为 gzip、清单转成 Docker v2s2，兼容阿里云个人版 ACR。
-            # 注：apt 版 skopeo 1.13.3 的 copy 不支持 --platform，默认复制镜像的全部平台
-            skopeo copy \
+            echo "skopeo copy docker://$image -> docker://$new_image (platform=$skopeo_platform)"
+            # 用最新 skopeo 流式复制并转换：层压缩为 gzip、清单转成 Docker v2s2，兼容阿里云个人版 ACR
+            docker run --rm \
+                quay.io/skopeo/stable \
+                copy \
                 --dest-compress-format gzip \
                 --format v2s2 \
                 --remove-signatures \
+                --platform "$skopeo_platform" \
                 --dest-creds "$ALIYUN_REGISTRY_USER:$ALIYUN_REGISTRY_PASSWORD" \
                 "docker://$image" \
                 "docker://$new_image"
