@@ -26,21 +26,18 @@ jobs:
         echo "=============================================================================="
 
     # 增加可用磁盘空间
+    # GitHub runner 现用 containerd，镜像层写入 /var/lib/containerd；
+    # 不再用 easimon 的 LVM 挂载（会遮蔽 containerd 已有数据导致 buildx 报错），
+    # 改为直接删除预装软件释放 / 分区空间，让 containerd 所在的分区直接受益
     - name: Maximize build space
-      uses: easimon/maximize-build-space@master
-      with:
-
-        root-reserve-mb: 2048
-        swap-size-mb: 128
-        remove-dotnet: 'true'
-        remove-haskell: 'true'
-        # 清出更多空间
-        remove-android: 'true'
-        remove-codeql: 'true'
-        remove-docker-images: 'true'
-        # 该 runner 容器运行时是 containerd，镜像层实际写入 /var/lib/containerd，
-        # 扩容卷必须挂载到这里，否则扩容空间与数据目录错位导致空间不足
-        build-mount-path: '/var/lib/containerd/'
+      run: |
+        sudo rm -rf /usr/share/dotnet
+        sudo rm -rf /usr/local/lib/android
+        sudo rm -rf /opt/ghc
+        sudo rm -rf /opt/hostedtoolcache/CodeQL
+        sudo docker image prune --all --force
+        echo "=== disk space after cleanup ==="
+        df -hT
 
     - name: Restart docker
       run: sudo service docker restart
