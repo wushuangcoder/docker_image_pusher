@@ -108,16 +108,13 @@ jobs:
                 continue
             fi
 
-            # 提取 platform，如 --platform=linux/arm64
+            # 提取 platform，如 --platform=linux/arm64（仅用于给镜像名加前缀区分）
             platform=$(echo "$line" | awk -F'--platform[ =]' '{if (NF>1) print $2}' | awk '{print $1}')
             echo "platform is $platform"
             if [ -z "$platform" ]; then
-                # 未指定架构时，与原 docker pull 行为一致，默认转存 linux/amd64
                 platform_prefix=""
-                skopeo_platform="linux/amd64"
             else
                 platform_prefix="${platform//\//_}_"
-                skopeo_platform="$platform"
             fi
             echo "platform_prefix is $platform_prefix"
 
@@ -142,13 +139,13 @@ jobs:
             # 将@sha256:等字符删除
             image_name_tag="${image_name_tag%%@*}"
             new_image="$ALIYUN_REGISTRY/$ALIYUN_NAME_SPACE/$platform_prefix$name_space_prefix$image_name_tag"
-            echo "skopeo copy docker://$image -> docker://$new_image (platform=$skopeo_platform)"
-            # 流式复制并转换：层压缩为 gzip、清单转成 Docker v2s2，兼容阿里云个人版 ACR
+            echo "skopeo copy docker://$image -> docker://$new_image"
+            # 流式复制并转换：层压缩为 gzip、清单转成 Docker v2s2，兼容阿里云个人版 ACR。
+            # 注：apt 版 skopeo 1.13.3 的 copy 不支持 --platform，默认复制镜像的全部平台
             skopeo copy \
                 --dest-compress-format gzip \
                 --format v2s2 \
                 --remove-signatures \
-                --platform "$skopeo_platform" \
                 --dest-creds "$ALIYUN_REGISTRY_USER:$ALIYUN_REGISTRY_PASSWORD" \
                 "docker://$image" \
                 "docker://$new_image"
