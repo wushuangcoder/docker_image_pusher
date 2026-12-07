@@ -34,10 +34,13 @@ jobs:
         swap-size-mb: 128
         remove-dotnet: 'true'
         remove-haskell: 'true'
-        # 如果空间还是不够用，可以把以下开启，清理出更多空间
-        # remove-android: 'true'
-        # remove-codeql: 'true'
-        build-mount-path: '/var/lib/docker/'
+        # 清出更多空间
+        remove-android: 'true'
+        remove-codeql: 'true'
+        remove-docker-images: 'true'
+        # 该 runner 容器运行时是 containerd，镜像层实际写入 /var/lib/containerd，
+        # 扩容卷必须挂载到这里，否则扩容空间与数据目录错位导致空间不足
+        build-mount-path: '/var/lib/containerd/'
 
     - name: Restart docker
       run: sudo service docker restart
