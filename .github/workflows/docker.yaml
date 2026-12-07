@@ -40,9 +40,6 @@ jobs:
         swap-storage: 'false'
         preinstalled-runtimes: 'false'
 
-    - name: Restart docker
-      run: sudo service docker restart
-
     - name: Free up disk space complete
       run: |
         echo "Free up disk space complete"
@@ -53,13 +50,16 @@ jobs:
     - name: Checkout Code
       uses: actions/checkout@v4
 
-    - name: Docker Setup Buildx
-      uses: docker/setup-buildx-action@v3
-
-    - name: Build and push image Aliyun
+    # 用 skopeo 跨仓库复制镜像：能够把 zstd/OCI 层转成阿里云支持的 Docker+gzip，
+    # 且流式复制、不完整落盘解压，避免大镜像占爆磁盘
+    - name: Install skopeo
       run: |
-        # echo $ALIYUN_REGISTRY_PASSWORD | docker login -u username --password-stdin $ALIYUN_REGISTRY
-        docker login -u $ALIYUN_REGISTRY_USER -p $ALIYUN_REGISTRY_PASSWORD $ALIYUN_REGISTRY
+        sudo apt-get update -y
+        sudo apt-get install -y skopeo
+        skopeo --version
+
+    - name: Copy and push image to Aliyun
+      run: |
         # 数据预处理,判断镜像是否重名
         declare -A duplicate_images
         declare -A temp_map
@@ -69,7 +69,7 @@ jobs:
             if echo "$line" | grep -q '^\s*#'; then
                 continue
             fi
-            
+
             # 获取镜像的完整名称，例如kasmweb/nginx:1.25.3（命名空间/镜像名:版本号）
             image=$(echo "$line" | awk '{print $NF}')
             # 将@sha256:等字符删除
@@ -86,7 +86,7 @@ jobs:
             # 获取镜像名例如nginx
             image_name=$(echo "$image_name_tag" | awk -F':' '{print $1}')
             echo "image_name: $image_name"
-            
+
             # 如果镜像存在于数组中，则添加temp_map
             if [[ -n "${temp_map[$image_name]}" ]]; then
                  # 如果temp_map已经存在镜像名，判断是不是同一命名空间
@@ -97,38 +97,39 @@ jobs:
             else
                 # 存镜像的命名空间
                 temp_map[$image_name]=$name_space
-            fi       
+            fi
         done < images.txt
-        
-        
+
+
         while IFS= read -r line || [ -n "$line" ]; do
             # 忽略空行与注释
             [[ -z "$line" ]] && continue
             if echo "$line" | grep -q '^\s*#'; then
                 continue
             fi
-        
-            echo "docker pull $line"
-            docker pull $line
+
+            # 提取 platform，如 --platform=linux/arm64
             platform=$(echo "$line" | awk -F'--platform[ =]' '{if (NF>1) print $2}' | awk '{print $1}')
             echo "platform is $platform"
-            # 如果存在架构信息 将架构信息拼到镜像名称前面
             if [ -z "$platform" ]; then
+                # 未指定架构时，与原 docker pull 行为一致，默认转存 linux/amd64
                 platform_prefix=""
+                skopeo_platform="linux/amd64"
             else
                 platform_prefix="${platform//\//_}_"
+                skopeo_platform="$platform"
             fi
             echo "platform_prefix is $platform_prefix"
+
             # 获取镜像的完整名称，例如kasmweb/nginx:1.25.3（命名空间/镜像名:版本号）
             image=$(echo "$line" | awk '{print $NF}')
-
             # 获取 镜像名:版本号  例如nginx:1.25.3
             image_name_tag=$(echo "$image" | awk -F'/' '{print $NF}')
             # 获取命名空间 例如kasmweb  这里有种特殊情况 docker.io/nginx，把docker.io当成命名空间，也OK
             name_space=$(echo "$image" | awk -F'/' '{if (NF==3) print $2; else if (NF==2) print $1; else print ""}')
             # 获取镜像名例  例如nginx
             image_name=$(echo "$image_name_tag" | awk -F':' '{print $1}')
-        
+
             name_space_prefix=""
             # 如果镜像名重名
             if [[ -n "${duplicate_images[$image_name]}" ]]; then
@@ -137,23 +138,20 @@ jobs:
                   name_space_prefix="${name_space}_"
                fi
             fi
-            
+
             # 将@sha256:等字符删除
             image_name_tag="${image_name_tag%%@*}"
             new_image="$ALIYUN_REGISTRY/$ALIYUN_NAME_SPACE/$platform_prefix$name_space_prefix$image_name_tag"
-            echo "docker tag $image $new_image"
-            docker tag $image $new_image
-            echo "docker push $new_image"
-            docker push $new_image
-            echo "开始清理磁盘空间"
-            echo "=============================================================================="
-            df -hT
-            echo "=============================================================================="
-            docker rmi $image
-            docker rmi $new_image
-            echo "磁盘空间清理完毕"
-            echo "=============================================================================="
-            df -hT
-            echo "=============================================================================="     
-            
+            echo "skopeo copy docker://$image -> docker://$new_image (platform=$skopeo_platform)"
+            # 流式复制并转换：层压缩为 gzip、清单转成 Docker v2s2，兼容阿里云个人版 ACR
+            skopeo copy \
+                --dest-compress-format gzip \
+                --format v2s2 \
+                --remove-signatures \
+                --platform "$skopeo_platform" \
+                --dest-creds "$ALIYUN_REGISTRY_USER:$ALIYUN_REGISTRY_PASSWORD" \
+                "docker://$image" \
+                "docker://$new_image"
+            echo "skopeo copy done for $image"
+
         done < images.txt
