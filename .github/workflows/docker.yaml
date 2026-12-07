@@ -139,8 +139,9 @@ jobs:
             new_image="$ALIYUN_REGISTRY/$ALIYUN_NAME_SPACE/$platform_prefix$name_space_prefix$image_name_tag"
             echo "skopeo copy docker://$image -> docker://$new_image"
             # 用最新 skopeo 流式复制并转换：层压缩为 gzip、清单转成 Docker v2s2，兼容阿里云个人版 ACR。
-            # skopeo copy 没有 --platform 选项，默认复制本机架构(amd64)的单平台镜像
-            docker run --rm \
+            # skopeo copy 没有 --platform 选项，默认复制本机架构(amd64)的单平台镜像。
+            # 单个镜像失败不阻塞其它镜像，记录后继续，最后统一列出失败清单
+            if docker run --rm \
                 quay.io/skopeo/stable \
                 copy \
                 --dest-compress-format gzip \
@@ -148,7 +149,20 @@ jobs:
                 --remove-signatures \
                 --dest-creds "$ALIYUN_REGISTRY_USER:$ALIYUN_REGISTRY_PASSWORD" \
                 "docker://$image" \
-                "docker://$new_image"
-            echo "skopeo copy done for $image"
+                "docker://$new_image"; then
+                echo "skopeo copy done for $image"
+            else
+                echo "FAILED: $image"
+                FAILED_IMAGES="$FAILED_IMAGES $image"
+                continue
+            fi
 
         done < images.txt
+
+        echo "===== 转存失败镜像 ====="
+        if [ -n "$FAILED_IMAGES" ]; then
+            echo "失败镜像清单:$FAILED_IMAGES"
+            exit 1
+        else
+            echo "全部镜像转存成功"
+        fi

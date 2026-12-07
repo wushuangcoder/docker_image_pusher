@@ -69,7 +69,6 @@ zilliz/attu:latest
 milvusdb/milvus:v2.6.10
 milvusdb/milvus-operator:v1.3.5
 milvusdb/etcd:3.5.25-r1
-quay.io/minio/minio:RELEASE.2024-05-28T17-19-04Z
 
 # minio改成了aistor，dockerhub已不提供minio镜像
 quay.io/minio/aistor/minio
