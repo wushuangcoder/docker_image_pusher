@@ -9,6 +9,7 @@
 ghcr.io/sillytavern/sillytavern:latest
 
 # mqtt 开源broken
+emqx/emqx:latest
 eclipse-mosquitto:latest
 
 # authentik （自托管的开源身份提供方）
