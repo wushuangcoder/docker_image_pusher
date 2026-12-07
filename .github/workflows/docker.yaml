@@ -27,17 +27,18 @@ jobs:
 
     # 增加可用磁盘空间
     # GitHub runner 现用 containerd，镜像层写入 /var/lib/containerd；
-    # 不再用 easimon 的 LVM 挂载（会遮蔽 containerd 已有数据导致 buildx 报错），
-    # 改为直接删除预装软件释放 / 分区空间，让 containerd 所在的分区直接受益
-    - name: Maximize build space
-      run: |
-        sudo rm -rf /usr/share/dotnet
-        sudo rm -rf /usr/local/lib/android
-        sudo rm -rf /opt/ghc
-        sudo rm -rf /opt/hostedtoolcache/CodeQL
-        sudo docker image prune --all --force
-        echo "=== disk space after cleanup ==="
-        df -hT
+    # 用一直维护的 jlumbroso/free-disk-space 直接释放 / 分区空间，
+    # 不动 containerd 目录，避免 easimon 挂载遮蔽数据导致 buildx 报错
+    - name: Free disk space
+      uses: jlumbroso/free-disk-space@v2
+      with:
+        android: 'true'
+        dotnet: 'true'
+        haskell: 'true'
+        large-packages: 'true'
+        docker-images: 'true'
+        swap-storage: 'false'
+        preinstalled-runtimes: 'false'
 
     - name: Restart docker
       run: sudo service docker restart
