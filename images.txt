@@ -5,9 +5,6 @@
 # --platform=linux/arm64 xiaoyaliu/alist
 
 
-# AI 镜像
-vllm/vllm-openai:qwen4
-
 # 酒馆
 ghcr.io/sillytavern/sillytavern:latest
 
