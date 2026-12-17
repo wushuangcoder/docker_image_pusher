@@ -4,6 +4,8 @@
 #支持指定架构
 # --platform=linux/arm64 xiaoyaliu/alist
 
+# mongodb
+mongodb/mongodb-community-server:latest-slim
 
 # 酒馆
 ghcr.io/sillytavern/sillytavern:latest
