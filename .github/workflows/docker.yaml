@@ -68,7 +68,7 @@ jobs:
             fi
 
             # 获取镜像的完整名称，例如kasmweb/nginx:1.25.3（命名空间/镜像名:版本号）
-            image=$(echo "$line" | awk '{print $NF}')
+            image=$(echo "$line" | awk '{for(i=1;i<=NF;i++) if($i !~ /^--/) {print $i; exit}}')
             # 将@sha256:等字符删除
             image="${image%%@*}"
             echo "image $image"
@@ -117,7 +117,7 @@ jobs:
             echo "platform_prefix is $platform_prefix"
 
             # 获取镜像的完整名称，例如kasmweb/nginx:1.25.3（命名空间/镜像名:版本号）
-            image=$(echo "$line" | awk '{print $NF}')
+            image=$(echo "$line" | awk '{for(i=1;i<=NF;i++) if($i !~ /^--/) {print $i; exit}}')
             # 获取 镜像名:版本号  例如nginx:1.25.3
             image_name_tag=$(echo "$image" | awk -F'/' '{print $NF}')
             # 获取命名空间 例如kasmweb  这里有种特殊情况 docker.io/nginx，把docker.io当成命名空间，也OK
@@ -139,17 +139,37 @@ jobs:
             new_image="$ALIYUN_REGISTRY/$ALIYUN_NAME_SPACE/$platform_prefix$name_space_prefix$image_name_tag"
             echo "skopeo copy docker://$image -> docker://$new_image"
             # 用最新 skopeo 流式复制并转换：层压缩为 gzip、清单转成 Docker v2s2，兼容阿里云个人版 ACR。
-            # skopeo copy 没有 --platform 选项，默认复制本机架构(amd64)的单平台镜像。
+            # skopeo copy 没有 --platform 选项，用 --override-os/--override-arch 选架构；
+            # 未指定 platform 时默认复制本机架构(amd64)
+            arch_flags=()
+            if [ -n "$platform" ]; then
+                arch_flags=(--override-os "${platform%%/*}" --override-arch "${platform##*/}")
+            fi
             # 单个镜像失败不阻塞其它镜像，记录后继续，最后统一列出失败清单
-            if docker run --rm \
-                quay.io/skopeo/stable \
-                copy \
-                --dest-compress-format gzip \
-                --format v2s2 \
-                --remove-signatures \
-                --dest-creds "$ALIYUN_REGISTRY_USER:$ALIYUN_REGISTRY_PASSWORD" \
-                "docker://$image" \
-                "docker://$new_image"; then
+            # 网络抖动（阿里云认证端点 connection reset、TLS handshake timeout）自动重试 3 次；
+            # 已推送成功的 blob 会被跳过，重试成本很低
+            copied=false
+            for attempt in 1 2 3; do
+                if docker run --rm \
+                    quay.io/skopeo/stable \
+                    "${arch_flags[@]}" \
+                    copy \
+                    --dest-compress-format gzip \
+                    --format v2s2 \
+                    --remove-signatures \
+                    --dest-creds "$ALIYUN_REGISTRY_USER:$ALIYUN_REGISTRY_PASSWORD" \
+                    "docker://$image" \
+                    "docker://$new_image"; then
+                    copied=true
+                    break
+                fi
+                echo "第 $attempt 次复制失败: $image"
+                if [ "$attempt" -lt 3 ]; then
+                    sleep 30
+                fi
+            done
+
+            if [ "$copied" = true ]; then
                 echo "skopeo copy done for $image"
             else
                 echo "FAILED: $image"

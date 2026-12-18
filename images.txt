@@ -171,7 +171,8 @@ nvidia/cuda:13.5.1-cudnn-runtime-ubuntu26.04
 
 # 场景：极致推理加速（需要执行模型量化、层融合、算子优化等 TensorRT 专属操作）
 # 特点：包含 CUDA 运行时库和 TensorRT 推理引擎，体积比 cudnn-runtime 更大
-nvidia/cuda:13.5.1-tensorrt-runtime-ubuntu26.04
+# nvidia/cuda 的 TensorRT 变体上游只发布 arm64，没有 amd64，故指定平台转存
+nvidia/cuda:13.5.1-tensorrt-runtime-ubuntu26.04 --platform=linux/arm64
 
 
 # ==============================================================================
@@ -184,7 +185,8 @@ nvidia/cuda:13.5.1-cudnn-devel-ubuntu26.04
 
 # 场景：多阶段构建的 builder 阶段，用于编译依赖 TensorRT 的自定义插件或推理应用
 # 特点：包含完整的 CUDA Toolkit（含 nvcc 编译器）和 TensorRT 头文件及开发库
-nvidia/cuda:13.5.1-tensorrt-devel-ubuntu26.04
+# nvidia/cuda 的 TensorRT 变体上游只发布 arm64，没有 amd64，故指定平台转存
+nvidia/cuda:13.5.1-tensorrt-devel-ubuntu26.04 --platform=linux/arm64
 
 # kafka
 ghcr.io/kafbat/kafka-ui
