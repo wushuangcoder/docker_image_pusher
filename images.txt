@@ -94,11 +94,13 @@ apache/hertzbeat
 # elasticsearch
 docker.elastic.co/elasticsearch/elasticsearch:8.18.8
 docker.elastic.co/elasticsearch/elasticsearch:9.2.3
-docker.elastic.co/elasticsearch/elasticsearch:9.5.3
+docker.elastic.co/elasticsearch/elasticsearch:9.6.0
 # kibana
 docker.elastic.co/kibana/kibana:8.18.8
 docker.elastic.co/kibana/kibana:9.2.3
-docker.elastic.co/kibana/kibana:9.5.3
+docker.elastic.co/kibana/kibana:9.6.0
+# logstash
+docker.elastic.co/logstash/logstash:9.6.0
 
 # nginx-mainline
 # 新特性版
@@ -159,9 +161,30 @@ debian:latest
 alpine:latest
 
 # nvidia
-nvidia/cuda:11.7.1-base-ubuntu20.04
-nvidia/cuda:11.7.1-runtime-ubuntu20.04
-nvidia/cuda:12.9.0-runtime-ubuntu24.04
+# ==============================================================================
+# 1. 生产运行环境 (Runtime) - 体积小，无编译器，用于最终部署
+# ==============================================================================
+
+# 场景：常规深度学习推理/训练（如 PyTorch、TensorFlow 等框架的常规运行）
+# 特点：仅包含 CUDA 运行时库和 cuDNN 加速库，不含 nvcc 编译器，镜像较小
+nvidia/cuda:13.5.1-cudnn-runtime-ubuntu26.04
+
+# 场景：极致推理加速（需要执行模型量化、层融合、算子优化等 TensorRT 专属操作）
+# 特点：包含 CUDA 运行时库和 TensorRT 推理引擎，体积比 cudnn-runtime 更大
+nvidia/cuda:13.5.1-tensorrt-runtime-ubuntu26.04
+
+
+# ==============================================================================
+# 2. CI/CD 编译环境 (Devel) - 体积大，含编译器，仅用于流水线构建阶段
+# ==============================================================================
+
+# 场景：多阶段构建的 builder 阶段，用于编译依赖 cuDNN 的自定义算子或 C++ 扩展
+# 特点：包含完整的 CUDA Toolkit（含 nvcc 编译器）和 cuDNN 头文件及开发库
+nvidia/cuda:13.5.1-cudnn-devel-ubuntu26.04
+
+# 场景：多阶段构建的 builder 阶段，用于编译依赖 TensorRT 的自定义插件或推理应用
+# 特点：包含完整的 CUDA Toolkit（含 nvcc 编译器）和 TensorRT 头文件及开发库
+nvidia/cuda:13.5.1-tensorrt-devel-ubuntu26.04
 
 # kafka
 ghcr.io/kafbat/kafka-ui
