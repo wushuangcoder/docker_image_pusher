@@ -205,6 +205,19 @@ bellsoft/hardened-liberica-runtime-container:jdk-all-glibc
 ## hardened 全模块 JRE，latest 别名（当前 = JDK 27）
 bellsoft/hardened-liberica-runtime-container:jre-glibc
 
+# arthas
+# ===========================================================================
+# Arthas（Java 诊断工具）
+# - 官方文档使用的镜像：hub.docker.com/r/hengyunabc/arthas
+# - 没有 LTS；latest 当前与 4.3.6 同 digest，会随后续版本漂移
+# - 需 attach 到目标 JVM，必须与目标进程同容器/PID namespace，且目标为 JDK
+# ===========================================================================
+## 含 JDK，可直接运行；也可 docker create + docker cp 取出 /opt/arthas/arthas-boot.jar
+hengyunabc/arthas:latest
+hengyunabc/arthas:4.3.6
+## 无 JDK 精简版（约 20MB），仅作为离线 arthas-boot.jar 载体
+hengyunabc/arthas:4.3.6-no-jdk
+
 # linux
 ubuntu:20.04
 ubuntu:22.04
