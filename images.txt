@@ -149,11 +149,6 @@ jenkins/jenkins:lts-jdk17
 # 传统 OS 镜像
 # ---------------------------------------------------------------------------
 
-## Alpine + glibc，体积小，但不带图形库
-## 纯 musl 环境请改用 bellsoft/liberica-openjdk-alpine-musl（本清单未收录）
-bellsoft/liberica-openjdk-alpine:8
-bellsoft/liberica-openjdk-alpine:17
-
 ## Debian + glibc，通用首选，兼容性最好
 ### 基础版：完整 JDK / JRE
 bellsoft/liberica-openjdk-debian:8
