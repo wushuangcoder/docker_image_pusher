@@ -128,28 +128,86 @@ mysql:lts
 mariadb
 mariadb:lts
 
+# flyway（数据库迁移工具，按版本执行 SQL 脚本）
+flyway/flyway:latest
+flyway/flyway:13
+
 # Jenkins
 jenkins/jenkins
 jenkins/jenkins:lts-jdk17
 
 # jdk
-## alpine不支持图形库
+# ===========================================================================
+# BellSoft Liberica（OpenJDK 发行版）
+# - 8 / 11 / 17 / 21 / 25：版本别名，自动指向该版本最新补丁
+# - latest：当前指向 JDK 27，会随时间漂移，离线基线建议用具体版本
+# - jdk：含 javac/jshell 等开发工具；jre：仅运行时，体积更小
+# - 主 tag 均为 amd64 + arm64 manifest list，当前 workflow 默认只复制 amd64
+# ===========================================================================
+
+# ---------------------------------------------------------------------------
+# 传统 OS 镜像
+# ---------------------------------------------------------------------------
+
+## Alpine + glibc，体积小，但不带图形库
+## 纯 musl 环境请改用 bellsoft/liberica-openjdk-alpine-musl（本清单未收录）
 bellsoft/liberica-openjdk-alpine:8
 bellsoft/liberica-openjdk-alpine:17
-## debian
-bellsoft/liberica-openjdk-debian:latest
-bellsoft/liberica-openjdk-debian:latest-cds
-bellsoft/liberica-openjdk-debian:25
-bellsoft/liberica-openjdk-debian:25-cds
-bellsoft/liberica-openjdk-debian:21
-bellsoft/liberica-openjdk-debian:21-cds
-bellsoft/liberica-openjdk-debian:17
-bellsoft/liberica-openjdk-debian:17-cds
-bellsoft/liberica-openjdk-debian:11
+
+## Debian + glibc，通用首选，兼容性最好
+### 基础版：完整 JDK / JRE
 bellsoft/liberica-openjdk-debian:8
+bellsoft/liberica-openjdk-debian:11
+bellsoft/liberica-openjdk-debian:17
+bellsoft/liberica-openjdk-debian:21
+bellsoft/liberica-openjdk-debian:25
+bellsoft/liberica-openjdk-debian:latest
+bellsoft/liberica-openjre-debian:8
+bellsoft/liberica-openjre-debian:11
+bellsoft/liberica-openjre-debian:17
+bellsoft/liberica-openjre-debian:21
+bellsoft/liberica-openjre-debian:25
+bellsoft/liberica-openjre-debian:latest
+
+### CDS 版：基础镜像 + 预生成 AppCDS 归档，启动更快，每个镜像约 +8MB
+### 归档与 JDK 构建版本强绑定；默认 -Xshare:auto，归档失效会自动回退，
+### 不影响启动。不要设置 -Xshare:on，否则归档不匹配时 JVM 会启动失败
 bellsoft/liberica-openjdk-debian:8-cds
-## bellsoft自研运行时
+bellsoft/liberica-openjdk-debian:11-cds
+bellsoft/liberica-openjdk-debian:17-cds
+bellsoft/liberica-openjdk-debian:21-cds
+bellsoft/liberica-openjdk-debian:25-cds
+bellsoft/liberica-openjdk-debian:latest-cds
+bellsoft/liberica-openjre-debian:8-cds
+bellsoft/liberica-openjre-debian:11-cds
+bellsoft/liberica-openjre-debian:17-cds
+bellsoft/liberica-openjre-debian:21-cds
+bellsoft/liberica-openjre-debian:25-cds
+bellsoft/liberica-openjre-debian:latest-cds
+
+# ---------------------------------------------------------------------------
+# BellSoft 自研运行时（glibc）
+# ---------------------------------------------------------------------------
+
+## hardened cds-distroless：非 root（appuser，UID 10001）+ distroless（无 shell、
+## 无包管理器）+ CDS，攻击面最小，适合生产
+## 注意：无法 docker exec 进 shell 排障，也不能用 CMD-SHELL 形式的 healthcheck
+## 镜像是 JDK/JRE Lite（JLink 精简），反射或动态加载多时可能缺模块，
+## 需要全模块请用下面的 jdk-all
+bellsoft/hardened-liberica-runtime-container:jdk-8-cds-distroless-glibc
+bellsoft/hardened-liberica-runtime-container:jdk-11-cds-distroless-glibc
+bellsoft/hardened-liberica-runtime-container:jdk-17-cds-distroless-glibc
+bellsoft/hardened-liberica-runtime-container:jdk-21-cds-distroless-glibc
+bellsoft/hardened-liberica-runtime-container:jdk-25-cds-distroless-glibc
+bellsoft/hardened-liberica-runtime-container:jre-8-cds-distroless-glibc
+bellsoft/hardened-liberica-runtime-container:jre-11-cds-distroless-glibc
+bellsoft/hardened-liberica-runtime-container:jre-17-cds-distroless-glibc
+bellsoft/hardened-liberica-runtime-container:jre-21-cds-distroless-glibc
+bellsoft/hardened-liberica-runtime-container:jre-25-cds-distroless-glibc
+
+## 全模块 JDK，latest 别名（当前 = JDK 27）；Lite 版缺模块时使用
 bellsoft/hardened-liberica-runtime-container:jdk-all-glibc
+## hardened 全模块 JRE，latest 别名（当前 = JDK 27）
 bellsoft/hardened-liberica-runtime-container:jre-glibc
 
 # linux
@@ -196,6 +254,16 @@ apache/kafka:latest
 # python
 python:3.12-slim
 python:3.14-slim
+
+# node
+# 全量版（buildpack-deps，含编译工具链）
+node:lts
+# 锁定当前 LTS 大版本（目前与 node:lts 同 digest，用于防止 lts 别名漂移）
+node:26
+# 上一代 LTS（Krypton，维护到 2028-04）
+node:24
+# LTS 的 slim 版，用于多阶段构建的运行阶段
+node:lts-slim
 
 # git
 alpine/git:latest
