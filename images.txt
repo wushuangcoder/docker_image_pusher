@@ -91,6 +91,25 @@ ubuntu/go:1.26-26.04_stable
 # hertzbeat（时观测系统。指标日志统一收集，告警一站分发，智能管控分析）
 apache/hertzbeat
 
+# 监控与可观测性（spring-boot-4-docker-cicd 的 observability 栈）
+# ===========================================================================
+# 这 6 个镜像上游都没有 lts tag，统一转存 latest；latest 会随时间漂移，
+# 部署侧需要固定版本时，请在目标仓库按 digest 固定（转存后 digest 会变）
+# ===========================================================================
+# Prometheus（指标采集与存储，PromQL 查询）
+prom/prometheus:latest
+# Alertmanager（Prometheus 告警分发，支持 webhook/邮件等）
+prom/alertmanager:latest
+# Grafana（监控面板与数据源，展示 Prometheus/Loki）
+grafana/grafana:latest
+# Loki（日志聚合存储，按标签索引，成本低于 ES）
+grafana/loki:latest
+# Grafana Alloy（日志/指标采集代理，已取代 Promtail）
+grafana/alloy:latest
+# cAdvisor（容器 CPU/内存/网络/文件系统指标）
+# GCR 已不再发布版本 tag，只有 latest；固定版本只能靠 digest
+gcr.io/cadvisor/cadvisor:latest
+
 # elasticsearch
 docker.elastic.co/elasticsearch/elasticsearch:8.18.8
 docker.elastic.co/elasticsearch/elasticsearch:9.2.3
