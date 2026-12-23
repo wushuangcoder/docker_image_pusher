@@ -29,7 +29,7 @@ jobs:
       matrix:
         # 镜像清单按有效行序号取模拆到各 shard，每个 shard 跑在独立 runner 上并行转存。
         # 调大前先确认阿里云 ACR 个人版对并发推送的限流，建议每次加 1~2 个观察失败率
-        shard: [0, 1, 2, 3]
+        shard: [0, 1, 2, 3, 4, 5]
     steps:
     - name: Before freeing up disk space
       run: |
