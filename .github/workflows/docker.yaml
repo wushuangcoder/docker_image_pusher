@@ -31,34 +31,13 @@ jobs:
         # 调大前先确认阿里云 ACR 个人版对并发推送的限流，建议每次加 1~2 个观察失败率
         shard: [0, 1, 2, 3, 4, 5]
     steps:
-    - name: Before freeing up disk space
+    # 不再清盘：skopeo copy 是逐层流式转发（docker:// -> docker://），
+    # 不在本地落地整镜像，只占工具镜像本身几十 MB；
+    # 而 jlumbroso/free-disk-space 每轮要花 2.5~3.5 分钟，成了主要耗时。
+    # 这里只打印磁盘基线，若将来出现 No space left 再恢复清理步骤
+    - name: Check disk space
       run: |
-        echo "Before freeing up disk space"
-        echo "=============================================================================="
         df -hT
-        echo "=============================================================================="
-
-    # 增加可用磁盘空间
-    # GitHub runner 现用 containerd，镜像层写入 /var/lib/containerd；
-    # 用一直维护的 jlumbroso/free-disk-space 直接释放 / 分区空间，
-    # 不动 containerd 目录，避免 easimon 挂载遮蔽数据导致 buildx 报错
-    - name: Free disk space
-      uses: jlumbroso/free-disk-space@v2
-      with:
-        android: 'true'
-        dotnet: 'true'
-        haskell: 'true'
-        large-packages: 'true'
-        docker-images: 'true'
-        swap-storage: 'false'
-        preinstalled-runtimes: 'false'
-
-    - name: Free up disk space complete
-      run: |
-        echo "Free up disk space complete"
-        echo "=============================================================================="
-        df -hT
-        echo "=============================================================================="
 
     - name: Checkout Code
       uses: actions/checkout@v4
