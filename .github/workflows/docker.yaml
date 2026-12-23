@@ -12,11 +12,24 @@ env:
   ALIYUN_REGISTRY_USER: "${{ secrets.ALIYUN_REGISTRY_USER }}"
   ALIYUN_REGISTRY_PASSWORD: "${{ secrets.ALIYUN_REGISTRY_PASSWORD }}"
 
+# 同一分支只允许一个转存任务同时在跑：不同 shard 之间推送的是不同镜像，
+# 但同一张清单若被两次 workflow 同时处理，会并发覆盖同名 tag
+concurrency:
+  group: docker-push-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
 
   build:
-    name: Pull
+    name: Pull (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
+    strategy:
+      # 单个 shard 失败不影响其它 shard 继续，整体失败由各 shard 的结论汇总
+      fail-fast: false
+      matrix:
+        # 镜像清单按有效行序号取模拆到各 shard，每个 shard 跑在独立 runner 上并行转存。
+        # 调大前先确认阿里云 ACR 个人版对并发推送的限流，建议每次加 1~2 个观察失败率
+        shard: [0, 1, 2, 3]
     steps:
     - name: Before freeing up disk space
       run: |
@@ -56,6 +69,9 @@ jobs:
       run: docker pull quay.io/skopeo/stable
 
     - name: Copy and push image to Aliyun
+      env:
+        SHARD: ${{ matrix.shard }}
+        SHARD_TOTAL: ${{ strategy.job-total }}
       run: |
         # 数据预处理,判断镜像是否重名
         declare -A duplicate_images
@@ -98,12 +114,28 @@ jobs:
         done < images.txt
 
 
+        # 分片：按有效行序号取模，只处理属于本 shard 的镜像。
+        # 上面的重名检测必须全量做（跨 shard 的重名也要识别），所以这里不能先按 shard 过滤
+        shard="${SHARD:-0}"
+        shard_total="${SHARD_TOTAL:-1}"
+        idx=0
+        shard_count=0
+        echo "shard $shard/$shard_total"
+
         while IFS= read -r line || [ -n "$line" ]; do
             # 忽略空行与注释
             [[ -z "$line" ]] && continue
             if echo "$line" | grep -q '^\s*#'; then
                 continue
             fi
+
+            # 本行在有效镜像中的序号，据此判断是否归本 shard
+            this_idx=$idx
+            idx=$((idx + 1))
+            if [ $((this_idx % shard_total)) -ne "$shard" ]; then
+                continue
+            fi
+            shard_count=$((shard_count + 1))
 
             # 提取 platform，如 --platform=linux/arm64（仅用于给镜像名加前缀区分；
             # skopeo copy 本身不支持 --platform，默认复制本机 amd64 架构）
@@ -179,7 +211,7 @@ jobs:
 
         done < images.txt
 
-        echo "===== 转存失败镜像 ====="
+        echo "===== shard $shard/$shard_total 转存失败镜像（本 shard 共 $shard_count 个）====="
         if [ -n "$FAILED_IMAGES" ]; then
             echo "失败镜像清单:$FAILED_IMAGES"
             exit 1
