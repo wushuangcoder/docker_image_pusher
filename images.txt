@@ -292,5 +292,21 @@ node:24
 # LTS 的 slim 版，用于多阶段构建的运行阶段
 node:lts-slim
 
+# rust
+# ===========================================================================
+# 官方 rust 镜像（rustup + stable 工具链 + cargo，三者工具链相同，差别在基础系统）
+# - latest：Debian 完整版，预装 git/pkg-config 等常用工具，体积最大，CI 开箱即用
+# - slim：Debian 精简版，保留 gcc/libc6-dev 等链接必需品，通用编译首选
+# - alpine：Alpine + musl，体积最小，产物为 musl 动态/静态链接
+# 注意：
+# - latest/slim 跟随 Debian 代号漂移（当前为 trixie，glibc 较新），
+#   多阶段构建时编译阶段与运行阶段的基础镜像要对齐代号，
+#   否则在旧机器上会报 GLIBC_2.xx not found；需要固定时改用 <版本>-<代号> tag
+# - 运行阶段不需要 rust 镜像，复用上面的 debian/alpine 即可
+# ===========================================================================
+rust:latest
+rust:slim
+rust:alpine
+
 # git
 alpine/git:latest
